@@ -352,7 +352,7 @@
       },
       "targets": [
         {
-          "expr": "sum (rate (container_cpu_usage_seconds_total{cluster=~\"$cluster\",pod=~\"$validatorjob-val-.*\", namespace=~\"$namespacepattern\", image!=\"\"} [1m])) by (container, pod)",
+          "expr": "sum (rate (container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespacepattern\", image!=\"\"} [1m]) * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern\", job=~\"$validatorjob\"} * 0 + 1)) by (container, pod)",
           "refId": ""
         }
       ],
@@ -548,7 +548,7 @@
       },
       "targets": [
         {
-          "expr": "sum (rate (container_cpu_usage_seconds_total{cluster=~\"$cluster\",pod=~\"$validatorjob-.*\", namespace=~\"$namespacepattern\", image!=\"\", container=\"nitro-stateless\"}[1m]))",
+          "expr": "sum (rate (container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespacepattern\", image!=\"\", container=~\"nitro|nitro-val|nitro-stateless\"}[1m]) * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern\", job=~\"$validatorjob\"} * 0 + 1))",
           "legendFormat": "{{$validatorjob}}",
           "refId": ""
         }
@@ -625,7 +625,7 @@
         "label": "Validator Jobs",
         "multi": true,
         "name": "validatorjob",
-        "query": "label_values(chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", pod=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}, job)",
+        "query": "label_values(chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", namespace=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}, job)",
         "refresh": 2,
         "sort": 1,
         "type": "query"

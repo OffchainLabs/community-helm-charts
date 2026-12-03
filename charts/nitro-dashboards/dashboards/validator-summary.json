@@ -273,7 +273,7 @@
         "label": "Validator Jobs",
         "multi": true,
         "name": "validatorjob",
-        "query": "label_values(chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", pod=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}, job)",
+        "query": "label_values(chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", namespace=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}, job)",
         "refresh": 2,
         "sort": 1,
         "type": "query"
