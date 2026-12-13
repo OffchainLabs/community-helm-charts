@@ -135,6 +135,9 @@ Option | Description | Default
 `conf.s3.region` | string                                                   S3 region of the bucket containing the node configuration file | None
 `conf.s3.secret-key` | string                                               S3 secret key for fetching the node configuration file from S3 (triggers S3 config loading) | None
 `conf.string` | string                                                      configuration as JSON string | None
+`conf.url` | string                                                         URL of a JSON configuration file to download; refetched on every reload | None
+`conf.url-max-size` | int                                                   maximum size in bytes of the configuration file downloaded from conf.url (0 = no limit) | `67108864`
+`conf.url-timeout` | duration                                               timeout for downloading the configuration file from conf.url (0 = no timeout) | `30s`
 `log-level` | string                                                        log level, valid values are CRIT, ERROR, WARN, INFO, DEBUG, TRACE | `INFO`
 `log-type` | string                                                         log type | `plaintext`
 `metrics` | enable metrics | None
@@ -142,8 +145,8 @@ Option | Description | Default
 `metrics-server.port` | int                                                 metrics server port | `6070`
 `metrics-server.update-interval` | duration                                 metrics server update interval | `3s`
 `node.feed.input.enable-compression` | enable per message deflate compression support | `true`
-`node.feed.input.reconnect-initial-backoff` | duration                      initial duration to wait before reconnect | `1s`
-`node.feed.input.reconnect-maximum-backoff` | duration                      maximum duration to wait before reconnect | `1m4s`
+`node.feed.input.reconnect-initial-backoff` | duration                      initial duration to wait before reconnect, randomized down to zero | `1s`
+`node.feed.input.reconnect-maximum-backoff` | duration                      maximum duration to wait before reconnect, randomized down to half | `1m4s`
 `node.feed.input.require-chain-id` | require chain id to be present on connect | None
 `node.feed.input.require-feed-version` | require feed version to be present on connect | None
 `node.feed.input.rest.enable` | backfill feed gaps from the feed's REST chunk API, and advertise that capability when connecting to the feed | None
@@ -159,6 +162,8 @@ Option | Description | Default
 `node.feed.output.backlog.enable-backlog-deep-copy` | enable deep copying of L2 messages for memory profiling (debug only) | None
 `node.feed.output.backlog.segment-limit` | int                              the maximum number of messages each segment within the backlog can contain | `240`
 `node.feed.output.client-delay` | duration                                  delay the first messages sent to each client by this amount | None
+`node.feed.output.client-ip-from-socket` | take the client IP for connection limiting from the TCP socket address instead of a trusted proxy header; mutually exclusive with client-ip-header | None
+`node.feed.output.client-ip-header` | string                                HTTP header set by a trusted proxy from which to take the client IP for connection limiting, e.g. X-Forwarded-For; defaults to CF-Connecting-IP | None
 `node.feed.output.client-timeout` | duration                                duration to wait before timing out connections to client | `15s`
 `node.feed.output.connection-limits.enable` | enable broadcaster per-client connection limiting | None
 `node.feed.output.connection-limits.per-ip-limit` | int                     limit clients, as identified by IPv4/v6 address, to this many connections to this relay | `5`
@@ -168,10 +173,10 @@ Option | Description | Default
 `node.feed.output.enable` | enable broadcaster | None
 `node.feed.output.enable-compression` | enable per message deflate compression support | None
 `node.feed.output.handshake-timeout` | duration                             duration to wait before timing out HTTP to WS upgrade | `1s`
-`node.feed.output.limit-catchup` | only supply catchup buffer if requested sequence number is reasonable | None
+`node.feed.output.limit-catchup` | DEPRECATED: has no effect and will be removed in a future release | None
 `node.feed.output.log-connect` | log every client connect | None
 `node.feed.output.log-disconnect` | log every client disconnect | None
-`node.feed.output.max-catchup` | int                                        the maximum size of the catchup buffer (-1 means unlimited) | `-1`
+`node.feed.output.max-catchup` | int                                        DEPRECATED: has no effect and will be removed in a future release | `-1`
 `node.feed.output.max-send-queue` | int                                     maximum number of messages allowed to accumulate before client is disconnected | `4096`
 `node.feed.output.ping` | duration                                          duration for ping interval | `5s`
 `node.feed.output.port` | string                                            port to bind the relay feed output to | `9642`

@@ -277,11 +277,14 @@ Option | Description | Default
 `conf.s3.region` | string                                                                         S3 region of the bucket containing the node configuration file | None
 `conf.s3.secret-key` | string                                                                     S3 secret key for fetching the node configuration file from S3 (triggers S3 config loading) | None
 `conf.string` | string                                                                            configuration as JSON string | None
+`conf.url` | string                                                                               URL of a JSON configuration file to download; refetched on every reload | None
+`conf.url-max-size` | int                                                                         maximum size in bytes of the configuration file downloaded from conf.url (0 = no limit) | `67108864`
+`conf.url-timeout` | duration                                                                     timeout for downloading the configuration file from conf.url (0 = no timeout) | `30s`
 `data-availability.disable-signature-checking` | disables signature checking on Data Availability Store requests (DANGEROUS, FOR TESTING ONLY) | None
 `data-availability.enable` | enable Anytrust Data Availability mode | `true`
 `data-availability.extra-signature-checking-public-key` | string                                  public key to use to validate Data Availability Store requests in addition to the Sequencer's public key determined using sequencer-inbox-address, can be a file or the hex-encoded public key beginning with 0x; useful for testing | None
-`data-availability.google-cloud-storage.access-token` | string                                    Google Cloud Storage access token (JSON string) | None
-`data-availability.google-cloud-storage.access-token-file` | string                               Google Cloud Storage access token (JSON file path) | None
+`data-availability.google-cloud-storage.access-token` | string                                    Google Cloud Storage service account credentials (JSON string); other credential types must use Application Default Credentials | None
+`data-availability.google-cloud-storage.access-token-file` | string                               Google Cloud Storage service account credentials (JSON file path); other credential types must use Application Default Credentials | None
 `data-availability.google-cloud-storage.bucket` | string                                          Google Cloud Storage bucket | None
 `data-availability.google-cloud-storage.discard-after-timeout` | discard data after its expiry timeout | None
 `data-availability.google-cloud-storage.enable` | EXPERIMENTAL/unsupported - enable storage/retrieval of sequencer batch data from a Google Cloud Storage bucket | None
