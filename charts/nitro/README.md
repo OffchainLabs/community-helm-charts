@@ -298,7 +298,6 @@ Option | Description | Default
 `blocks-reexecutor.mode` | string                                                                          mode to run the blocks-reexecutor on. Valid modes full and random. full - execute all the blocks in the given range. random - execute a random sample range of blocks with in a given range | `random`
 `blocks-reexecutor.room` | int                                                                             number of threads to parallelize blocks re-execution | `2`
 `blocks-reexecutor.trie-clean-limit` | int                                                                 memory allowance (MB) to use for caching trie nodes in memory | None
-`blocks-reexecutor.validate-multigas` | if set, validate the sum of multi-gas dimensions match the single-gas | None
 `chain.dev-wallet.account` | string                                                                        account to use | `is first account in keystore`
 `chain.dev-wallet.only-create-key` | if true, creates new key then exits | None
 `chain.dev-wallet.password` | string                                                                       wallet passphrase | `PASSWORD_NOT_SET`
@@ -320,6 +319,9 @@ Option | Description | Default
 `conf.s3.region` | string                                                                                  S3 region of the bucket containing the node configuration file | None
 `conf.s3.secret-key` | string                                                                              S3 secret key for fetching the node configuration file from S3 (triggers S3 config loading) | None
 `conf.string` | string                                                                                     configuration as JSON string | None
+`conf.url` | string                                                                                        URL of a JSON configuration file to download; refetched on every reload | None
+`conf.url-max-size` | int                                                                                  maximum size in bytes of the configuration file downloaded from conf.url (0 = no limit) | `67108864`
+`conf.url-timeout` | duration                                                                              timeout for downloading the configuration file from conf.url (0 = no timeout) | `30s`
 `ensure-rollup-deployment` | before starting the node, wait until the transaction that deployed rollup is finalized | `true`
 `execution.block-metadata-api-blocks-limit` | uint                                                         maximum number of blocks allowed to be queried for blockMetadata per arb_getRawBlockMetadata query. Enabled by default, set 0 to disable the limit | `100`
 `execution.block-metadata-api-cache-size` | uint                                                           size (in bytes) of lru cache storing the blockMetadata to service arb_getRawBlockMetadata | `104857600`
@@ -337,8 +339,7 @@ Option | Description | Default
 `execution.caching.snapshot-cache` | int                                                                   amount of memory in megabytes to cache state snapshots with | `400`
 `execution.caching.snapshot-restore-gas-limit` | uint                                                      maximum gas rolled back to recover snapshot | `300000000000`
 `execution.caching.state-history` | uint                                                                   number of recent blocks to retain state history for (path state-scheme only) | `18446744073709551615`
-`execution.caching.state-scheme` | string                                                                  scheme to use for state trie storage (hash, path) | `hash`
-`execution.caching.state-size-tracking` | enable tracking of state size over time | None
+`execution.caching.state-scheme` | string                                                                  scheme to use for state trie storage (hash, path); unset follows the existing database, hash for a new one | None
 `execution.caching.stylus-lru-cache-capacity` | uint32                                                     capacity, in megabytes, of the LRU cache that keeps initialized stylus programs | `256`
 `execution.caching.trie-cap-batch-size` | uint32                                                           batch size in bytes used in the TrieDB Cap operation (0 = use geth default) | None
 `execution.caching.trie-cap-limit` | uint32                                                                amount of memory in megabytes to be used in the TrieDB Cap operation during maintenance | `100`
@@ -360,10 +361,9 @@ Option | Description | Default
 `execution.consensus-rpc-client.websocket-message-size-limit` | int                                        websocket message size limit used by the RPC client. 0 means no limit | `268435456`
 `execution.disable-arbowner-ethcall` | disable ArbOwner precompile calls outside on-chain execution (ethcall, gas estimation) | None
 `execution.enable-prefetch-block` | enable prefetching of blocks | `true`
-`execution.expose-multi-gas` | experimental: expose multi-dimensional gas in transaction receipts | None
 `execution.forwarder.connection-timeout` | duration                                                        total time to wait before cancelling connection | `30s`
 `execution.forwarder.idle-connection-timeout` | duration                                                   time until idle connections are closed | `15s`
-`execution.forwarder.max-idle-connections` | int                                                           maximum number of idle connections to keep open | `1`
+`execution.forwarder.max-idle-connections` | int                                                           maximum number of idle connections to keep open | `50`
 `execution.forwarder.redis-url` | string                                                                   the Redis URL to recommend target via | None
 `execution.forwarder.retry-interval` | duration                                                            minimal time between update retries | `100ms`
 `execution.forwarder.update-interval` | duration                                                           forwarding target update interval | `1s`
@@ -402,7 +402,9 @@ Option | Description | Default
 `execution.rpc.max-recreate-state-depth` | int                                                             maximum depth for recreating state, measured in l2 gas (0=don't recreate state, -1=infinite, -2=use default value for archive or non-archive node (whichever is configured)) | `-2`
 `execution.rpc.tx-allow-unprotected` | allow transactions that aren't EIP-155 replay protected to be submitted over the RPC | `true`
 `execution.rpc.tx-fee-cap` | float                                                                         cap on transaction fee (in ether) that can be sent via the RPC APIs (0 = no cap) | `1`
+`execution.rpc.tx-submit-async` | eth_sendRawTransaction returns once the sequencer admits the tx to its queue, not once it is in a block; a tx dropped later is not reported to the client | None
 `execution.rpc.tx-sync-default-timeout` | duration                                                         default timeout for eth_sendRawTransactionSync | `20s`
+`execution.rpc.tx-sync-forward` | forward eth_sendRawTransactionSync to live sequencer | None
 `execution.rpc.tx-sync-max-timeout` | duration                                                             maximum allowed timeout for eth_sendRawTransactionSync | `1m0s`
 `execution.secondary-forwarding-target` | strings                                                          secondary transaction forwarding target URL | None
 `execution.sequencer.dangerous.disable-blob-base-fee-check` | DANGEROUS! disables nitro checks on sequencer for blob base fee | None
@@ -412,6 +414,9 @@ Option | Description | Default
 `execution.sequencer.expected-surplus-gas-price-mode` | string                                             gas price setting to be used in calculating estimated surplus. Allowed values- CalldataPrice, BlobPrice and CalldataPrice7523 | `BlobPrice`
 `execution.sequencer.expected-surplus-hard-threshold` | string                                             if expected surplus is lower than this value, new incoming transactions will be denied | `default`
 `execution.sequencer.expected-surplus-soft-threshold` | string                                             if expected surplus is lower than this value, warnings are posted | `default`
+`execution.sequencer.fifo.size-sampling-grace-blocks` | uint                                               the FIFO size sampling starts once more than this many consecutive blocks ended for data size | `1`
+`execution.sequencer.fifo.size-sampling-max-exponent` | uint                                               cap on the exponent k of the FIFO size sampling, which admits a transaction with probability ((max-tx-data-size - txSize) / max-tx-data-size)^k; k grows by one for each consecutive block that ended for data size beyond size-sampling-grace-blocks; 0 disables the sampling | `10`
+`execution.sequencer.fifo.size-sampling-min-tx-size` | int                                                 transactions up to this many bytes are always admitted by the FIFO size sampling | `1024`
 `execution.sequencer.filter-set-reporting-interval` | duration                                             interval at which the active sequencer reports its current address-filter set ids to the filtering-report service | `1m0s`
 `execution.sequencer.forwarder.connection-timeout` | duration                                              total time to wait before cancelling connection | `30s`
 `execution.sequencer.forwarder.idle-connection-timeout` | duration                                         time until idle connections are closed | `1m0s`
@@ -428,10 +433,13 @@ Option | Description | Default
 `execution.sequencer.nonce-failure-cache-expiry` | duration                                                maximum amount of time to wait for a predecessor before rejecting a tx with nonce too high | `1s`
 `execution.sequencer.nonce-failure-cache-size` | int                                                       number of transactions with too high of a nonce to keep in memory while waiting for their predecessor | `1024`
 `execution.sequencer.pga.dangerous-force-fifo` | force FIFO transaction ordering even when the chain collects tips, disabling the priority gas auction (PGA) | None
+`execution.sequencer.pga.min-priority-fee-percent-bump-to-replace` | uint                                  minimum bump in percent of both the priority fee and the fee cap over a pending transaction with the same nonce for the sequencer to queue a replacement | `10`
 `execution.sequencer.pga.rounds-per-block` | uint                                                          number of PGA rounds per block; the round length is max-block-speed divided by this value | `1`
+`execution.sequencer.pga.size-penalty-exponent` | uint                                                     exponent k of the factor ((max-tx-data-size - txSize) / max-tx-data-size)^k that scales the PGA round boost of transactions deferred by a block that ended for data size; 0 disables the penalty | `1`
 `execution.sequencer.poll-interval` | duration                                                             interval the sequencer waits before re-checking for pending work when idle | `10ms`
-`execution.sequencer.queue-size` | int                                                                     size of the pending tx queue | `1024`
+`execution.sequencer.queue-size` | int                                                                     size of the pending tx queue; new transactions are rejected while it is full | `10000`
 `execution.sequencer.queue-timeout` | duration                                                             maximum amount of time transaction can wait in queue | `12s`
+`execution.sequencer.reject-noop-replacements` | reject a transaction whose sender and nonce are already pending, unless PGA ordering is active and it bumps the fees of the queued one | `true`
 `execution.sequencer.sender-whitelist` | strings                                                           comma separated whitelist of authorized senders (if empty, everyone is allowed) | None
 `execution.sequencer.timeboost.auction-contract-address` | string                                          Address of the proxy pointing to the ExpressLaneAuction contract | None
 `execution.sequencer.timeboost.auctioneer-address` | string                                                Address of the Timeboost Autonomous Auctioneer | None
@@ -445,7 +453,7 @@ Option | Description | Default
 `execution.sequencer.timeboost.sequencer-http-endpoint` | string                                           this sequencer's http endpoint | `http://localhost:8547`
 `execution.stylus-target.allow-fallback` | if true, fall back to an alternative compiler when compilation of a Stylus program fails | `true`
 `execution.stylus-target.allow-offchain-activation` | if true, serve Stylus activations requested by calls not executed onchain, such as eth_call and eth_estimateGas; onchain activation is always served | None
-`execution.stylus-target.amd64` | string                                                                   stylus programs compilation target for amd64 linux | `x86_64-linux-unknown+sse4.2+lzcnt+bmi`
+`execution.stylus-target.amd64` | string                                                                   stylus programs compilation target for amd64 linux | `x86_64-linux-unknown+sse4.2+lzcnt+bmi+popcnt`
 `execution.stylus-target.arm64` | string                                                                   stylus programs compilation target for arm64 linux | `arm64-linux-unknown+neon`
 `execution.stylus-target.extra-archs` | strings                                                            Comma separated list of extra architectures to cross-compile stylus program to and cache in wasm store (additionally to local target). Currently must include at least wavm. (supported targets: wavm, arm64, amd64, host) | `[wavm]`
 `execution.stylus-target.host` | string                                                                    stylus programs compilation target for system other than 64-bit ARM or 64-bit x86 | None
@@ -496,6 +504,7 @@ Option | Description | Default
 `execution.tx-indexer.min-batch-delay` | duration                                                          minimum delay between transaction indexing/unindexing batches; the bigger the delay, the more blocks can be included in each batch | `1s`
 `execution.tx-indexer.threads` | int                                                                       number of threads used to RLP decode blocks during indexing/unindexing of historical transactions | `2`
 `execution.tx-indexer.tx-lookup-limit` | uint                                                              retain the ability to lookup transactions by hash for the past N blocks (0 = all blocks) | `126230400`
+`execution.tx-pre-checker.max-pending-conditional-txs` | int                                               maximum number of conditional transactions (eth_sendRawTransactionConditional) in flight on this node at once; new ones are rejected while it is reached, 0 disables the limit | None
 `execution.tx-pre-checker.required-state-age` | int                                                        how long ago should the storage conditions from eth_SendRawTransactionConditional be true, 0 = don't check old state | `2`
 `execution.tx-pre-checker.required-state-max-blocks` | uint                                                maximum number of blocks to look back while looking for the <required-state-age> seconds old state, 0 = don't limit the search | `4`
 `execution.tx-pre-checker.strictness` | uint                                                               how strict to be when checking txs before forwarding them. 0 = accept anything, 10 = should never reject anything that'd succeed, 20 = likely won't reject anything that'd succeed, 30 = full validation which may reject txs that would succeed | `20`
@@ -632,7 +641,6 @@ Option | Description | Default
 `node.batch-poster.redis-lock.refresh-duration` | duration                                                 how long between consecutive calls to redis | `10s`
 `node.batch-poster.redis-url` | string                                                                     if non-empty, the Redis URL to store queued transactions in | None
 `node.batch-poster.reorg-resistance-margin` | duration                                                     do not post batch if its within this duration from layer 1 minimum bounds. Requires l1-block-bound option not be set to "ignore" | `10m0s`
-`node.batch-poster.use-access-lists` | post batches with access lists to reduce gas usage (disabled for L3s) | `true`
 `node.batch-poster.wait-for-max-delay` | wait for the max batch delay, even if the batch is full | None
 `node.block-metadata-fetcher.api-blocks-limit` | uint                                                      maximum number of blocks per arb_getRawBlockMetadata query | `100`
 `node.block-metadata-fetcher.enable` | enable syncing blockMetadata using a bulk blockMetadata api | None
@@ -826,8 +834,8 @@ Option | Description | Default
 `node.execution-rpc-client.url` | string                                                                   url of server, use self for loopback websocket, self-auth for loopback with authentication | None
 `node.execution-rpc-client.websocket-message-size-limit` | int                                             websocket message size limit used by the RPC client. 0 means no limit | `268435456`
 `node.feed.input.enable-compression` | enable per message deflate compression support | `true`
-`node.feed.input.reconnect-initial-backoff` | duration                                                     initial duration to wait before reconnect | `1s`
-`node.feed.input.reconnect-maximum-backoff` | duration                                                     maximum duration to wait before reconnect | `1m4s`
+`node.feed.input.reconnect-initial-backoff` | duration                                                     initial duration to wait before reconnect, randomized down to zero | `1s`
+`node.feed.input.reconnect-maximum-backoff` | duration                                                     maximum duration to wait before reconnect, randomized down to half | `1m4s`
 `node.feed.input.require-chain-id` | require chain id to be present on connect | None
 `node.feed.input.require-feed-version` | require feed version to be present on connect | None
 `node.feed.input.rest.enable` | backfill feed gaps from the feed's REST chunk API, and advertise that capability when connecting to the feed | None
@@ -843,6 +851,8 @@ Option | Description | Default
 `node.feed.output.backlog.enable-backlog-deep-copy` | enable deep copying of L2 messages for memory profiling (debug only) | None
 `node.feed.output.backlog.segment-limit` | int                                                             the maximum number of messages each segment within the backlog can contain | `240`
 `node.feed.output.client-delay` | duration                                                                 delay the first messages sent to each client by this amount | None
+`node.feed.output.client-ip-from-socket` | take the client IP for connection limiting from the TCP socket address instead of a trusted proxy header; mutually exclusive with client-ip-header | None
+`node.feed.output.client-ip-header` | string                                                               HTTP header set by a trusted proxy from which to take the client IP for connection limiting, e.g. X-Forwarded-For; defaults to CF-Connecting-IP | None
 `node.feed.output.client-timeout` | duration                                                               duration to wait before timing out connections to client | `15s`
 `node.feed.output.connection-limits.enable` | enable broadcaster per-client connection limiting | None
 `node.feed.output.connection-limits.per-ip-limit` | int                                                    limit clients, as identified by IPv4/v6 address, to this many connections to this relay | `5`
@@ -852,10 +862,10 @@ Option | Description | Default
 `node.feed.output.enable` | enable broadcaster | None
 `node.feed.output.enable-compression` | enable per message deflate compression support | None
 `node.feed.output.handshake-timeout` | duration                                                            duration to wait before timing out HTTP to WS upgrade | `1s`
-`node.feed.output.limit-catchup` | only supply catchup buffer if requested sequence number is reasonable | None
+`node.feed.output.limit-catchup` | DEPRECATED: has no effect and will be removed in a future release | None
 `node.feed.output.log-connect` | log every client connect | None
 `node.feed.output.log-disconnect` | log every client disconnect | None
-`node.feed.output.max-catchup` | int                                                                       the maximum size of the catchup buffer (-1 means unlimited) | `-1`
+`node.feed.output.max-catchup` | int                                                                       DEPRECATED: has no effect and will be removed in a future release | `-1`
 `node.feed.output.max-send-queue` | int                                                                    maximum number of messages allowed to accumulate before client is disconnected | `4096`
 `node.feed.output.ping` | duration                                                                         duration for ping interval | `5s`
 `node.feed.output.port` | string                                                                           port to bind the relay feed output to | `9642`
@@ -890,12 +900,6 @@ Option | Description | Default
 `node.mel-rpc-client.timeout` | duration                                                                   per-response timeout (0-disabled) | None
 `node.mel-rpc-client.url` | string                                                                         url of server, use self for loopback websocket, self-auth for loopback with authentication | None
 `node.mel-rpc-client.websocket-message-size-limit` | int                                                   websocket message size limit used by the RPC client. 0 means no limit | `268435456`
-`node.message-extraction.blocks-to-prefetch` | uint                                                        the number of blocks to prefetch relevant logs from. Recommend using max allowed range for eth_getLogs rpc query | `499`
-`node.message-extraction.enable` | enable message extraction service | None
-`node.message-extraction.log-extraction-status-frequency-blocks` | uint                                    frequency of logging message extraction status in terms of number of blocks processed | `100`
-`node.message-extraction.read-mode` | string                                                               mode to only read latest or safe or finalized L1 blocks. Enabling safe or finalized disables feed input and output. Defaults to latest. Takes string input, valid strings- latest, safe, finalized | `latest`
-`node.message-extraction.retry-interval` | duration                                                        wait time before retring upon a failure | `500ms`
-`node.message-extraction.stall-tolerance` | uint                                                           max times the MEL fsm is allowed to be stuck without logging error | `10`
 `node.message-pruner.enable` | enable message pruning | `true`
 `node.message-pruner.min-batches-left` | uint                                                              min number of batches not pruned | `1000`
 `node.message-pruner.prune-interval` | duration                                                            interval for running message pruner | `1m0s`
@@ -992,7 +996,9 @@ Option | Description | Default
 `node.staker.start-validation-from-staked` | assume staked nodes are valid | `true`
 `node.staker.strategy` | string                                                                            L1 validator strategy, either watchtower, defensive, stakeLatest, or makeNodes | `Watchtower`
 `node.staker.use-smart-contract-wallet` | use a smart contract wallet instead of an EOA address | None
+`node.sync-monitor.feed-wait-timeout` | duration                                                           on a node with a feed input and no sequencer coordinator, how long after the feed client starts to report not synced while waiting for the first feed message, since until then the sync target only reflects the local database and L1 (0 disables the wait) | `5m0s`
 `node.sync-monitor.msg-lag` | duration                                                                     allowed msg lag while still considered in sync | `1s`
+`node.transaction-streamer.dangerous.check-stored-result-blockhash` | check block hash against the previously stored message result and stop processing messages in case of mismatch; if the stored result is not available only a warning is logged; dangerous, intended only for debugging | None
 `node.transaction-streamer.execute-message-loop-delay` | duration                                          delay when polling calls to execute messages | `100ms`
 `node.transaction-streamer.max-broadcaster-queue-size` | int                                               maximum cache of pending broadcaster messages | `50000`
 `node.transaction-streamer.max-reorg-resequence-depth` | int                                               maximum number of messages to attempt to resequence on reorg (0 = never resequence, -1 = always resequence) | `1024`
@@ -1028,14 +1034,14 @@ Option | Description | Default
 `persistent.pebble.experimental.bytes-per-sync` | int                                                      number of bytes to write to a SSTable before calling Sync on it in the background | `524288`
 `persistent.pebble.experimental.compaction-debt-concurrency` | uint                                        controls the threshold of compaction debt at which additional compaction concurrency slots are added. For every multiple of this value in compaction debt bytes, an additional concurrent compaction is added. This works "on top" of l0-compaction-concurrency, so the higher of the count of compaction concurrency slots as determined by the two options is chosen. | `268435456`
 `persistent.pebble.experimental.disable-automatic-compactions` | disables automatic compactions | None
-`persistent.pebble.experimental.force-writer-parallelism` | force parallelism in the sstable Writer for the metamorphic tests. Even with the MaxWriterConcurrency option set, pebble only enables parallelism in the sstable Writer if there is enough CPU available, and this option bypasses that. | None
+`persistent.pebble.experimental.force-writer-parallelism` | force parallelism in the sstable Writer for the metamorphic tests. Even with the MaxWriterConcurrency option set, pebble only enables parallelism in the sstable Writer if there is enough CPU available, and this option bypasses that. Only applies to databases opened with pebble v1 (pre-existing v1-format databases); pebble v2 ignores this option. | None
 `persistent.pebble.experimental.index-block-size` | int                                                    target uncompressed size in bytes of each index block. When the index block size is larger than this target, two-level indexes are automatically enabled. Setting this option to a large value (such as 2147483647) disables the automatic creation of two-level indexes. | `4096`
 `persistent.pebble.experimental.l-base-max-bytes` | int                                                    The maximum number of bytes for LBase. The base level is the level which L0 is compacted into. The base level is determined dynamically based on the existing data in the LSM. The maximum number of bytes for other levels is computed dynamically based on the base level's maximum size. When the maximum number of bytes for a level is exceeded, compaction is requested. | `67108864`
 `persistent.pebble.experimental.l0-compaction-concurrency` | int                                           threshold of L0 read-amplification at which compaction concurrency is enabled (if compaction-debt-concurrency was not already exceeded). Every multiple of this value enables another concurrent compaction up to max-concurrent-compactions. | `1`
 `persistent.pebble.experimental.l0-compaction-file-threshold` | int                                        count of L0 files necessary to trigger an L0 compaction | `500`
 `persistent.pebble.experimental.l0-compaction-threshold` | int                                             amount of L0 read-amplification necessary to trigger an L0 compaction | `2`
 `persistent.pebble.experimental.l0-stop-writes-threshold` | int                                            hard limit on L0 read-amplification, computed as the number of L0 sublevels. Writes are stopped when this threshold is reached | `12`
-`persistent.pebble.experimental.max-writer-concurrency` | int                                              maximum number of compression workers the compression queue is allowed to use. If max-writer-concurrency > 0, then the Writer will use parallelism, to compress and write blocks to disk. Otherwise, the writer will compress and write blocks to disk synchronously. | None
+`persistent.pebble.experimental.max-writer-concurrency` | int                                              maximum number of compression workers the compression queue is allowed to use. If max-writer-concurrency > 0, then the Writer will use parallelism, to compress and write blocks to disk. Otherwise, the writer will compress and write blocks to disk synchronously. Only applies to databases opened with pebble v1 (pre-existing v1-format databases); pebble v2 manages writer parallelism automatically and ignores this option. | None
 `persistent.pebble.experimental.mem-table-number` | int                                                    number used to calculate MemTable size, half of hard limit on the number of queued MemTables | `4`
 `persistent.pebble.experimental.read-compaction-rate` | AllowedSeeks                                       controls the frequency of read triggered compactions by adjusting AllowedSeeks in manifest.FileMetadata: AllowedSeeks = FileSize / ReadCompactionRate | `16000`
 `persistent.pebble.experimental.read-sampling-multiplier` | int                                            a multiplier for the readSamplingPeriod in iterator.maybeSampleRead() to control the frequency of read sampling to trigger a read triggered compaction. A value of -1 prevents sampling and disables read triggered compactions. Default is -1 for hash scheme, 1 for path scheme. | `-2`
