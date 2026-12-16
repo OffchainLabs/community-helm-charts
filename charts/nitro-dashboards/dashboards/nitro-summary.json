@@ -588,17 +588,17 @@
       },
       "targets": [
         {
-          "expr": "sum(container_memory_rss{cluster=~\"$cluster\",job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", namespace=~\"$namespacepattern.*\",pod=~\"$nitronodejob-[0-9a-f].*\", container!=\"\"}) by (pod, cluster)",
+          "expr": "sum(container_memory_rss{cluster=~\"$cluster\",job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", namespace=~\"$namespacepattern.*\", container!=\"\"} * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", job=~\"$nitronodejob\"} * 0 + 1)) by (pod, cluster)",
           "legendFormat": "{{pod}} - {{cluster}}",
           "refId": "A"
         },
         {
-          "expr": "min(kube_pod_container_resource_limits{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\",pod=~\"$nitronodejob-[0-9a-f].*\", container=~\".*nitro.*|.*lb.*\", resource=\"memory\"}) by (cluster)",
+          "expr": "min(kube_pod_container_resource_limits{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\", container=~\".*nitro.*|.*lb.*\", resource=\"memory\"} * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", job=~\"$nitronodejob\"} * 0 + 1)) by (cluster)",
           "legendFormat": "Limit - {{cluster}}",
           "refId": "B"
         },
         {
-          "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\",pod=~\"$nitronodejob-[0-9a-f].*\", container=~\".*nitro.*|.*lb.*\", resource=\"memory\"}) by (cluster)",
+          "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\", container=~\".*nitro.*|.*lb.*\", resource=\"memory\"} * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", job=~\"$nitronodejob\"} * 0 + 1)) by (cluster)",
           "legendFormat": "Request - {{cluster}}",
           "refId": "C"
         }

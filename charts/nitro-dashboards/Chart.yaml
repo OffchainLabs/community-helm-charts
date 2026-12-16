@@ -4,5 +4,5 @@ description: Community Grafana dashboards for Arbitrum Nitro, packaged as Config
 maintainers:
   - name: OffchainLabs
 type: application
-version: 1.0.4
-appVersion: "debaafa0c1b2017d6c53e697742f6a4d6bf1ebe4"
+version: 1.0.5
+appVersion: "98469791b9718bc2487c0ddb464619185f1da15e"
