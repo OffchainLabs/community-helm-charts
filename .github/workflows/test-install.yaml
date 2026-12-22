@@ -1,20 +1,95 @@
 name: Test Charts (Privileged)
 
 on:
-  pull_request_target:
-    branches:
-      - main
-    paths:
-      - "charts/**"
+  workflow_run:
+    workflows: ["Test Charts (Trigger)"]
+    types:
+      - requested
 
 permissions: {}
 
 concurrency:
-  group: test-install-${{ github.event.pull_request.number }}
+  group: test-install-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
+  resolve:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      checks: write
+    outputs:
+      found: ${{ steps.pr.outputs.found }}
+      number: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      has_chart_changes: ${{ steps.pr.outputs.has_chart_changes }}
+
+    steps:
+      - name: Resolve pull request and changed files
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+
+            const { data: prs } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: 'open',
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+              per_page: 100,
+            });
+
+            const pr = prs.find(p => p.head.sha === run.head_sha && p.base.ref === context.payload.repository.default_branch);
+            if (!pr) {
+              core.info('No open pull request matches this run; nothing to do.');
+              core.setOutput('found', 'false');
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const hasChartChanges = files.some(f => f.filename.startsWith('charts/'));
+
+            core.setOutput('found', 'true');
+            core.setOutput('number', String(pr.number));
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('has_chart_changes', String(hasChartChanges));
+
+            await github.rest.checks.create({
+              owner,
+              repo,
+              name: 'Chart Installation Test',
+              head_sha: pr.head.sha,
+              details_url: `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
+              ...(hasChartChanges
+                ? {
+                    status: 'in_progress',
+                    output: {
+                      title: 'Chart installation test pending',
+                      summary: 'Waiting for an approval of the chart-testing environment, then for the install test.',
+                    },
+                  }
+                : {
+                    status: 'completed',
+                    conclusion: 'success',
+                    output: {
+                      title: 'No chart changes detected',
+                      summary: 'This PR does not modify any charts. Chart installation test is not required.',
+                    },
+                  }),
+            });
+
   test-install:
+    needs: resolve
+    if: needs.resolve.outputs.has_chart_changes == 'true'
     runs-on: ubuntu-8
     environment: chart-testing
     permissions:
@@ -31,7 +106,7 @@ jobs:
         with:
           # Full history needed for ct list-changed to compare against target branch
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.resolve.outputs.head_sha }}
           persist-credentials: false
 
       - name: Set up Helm
@@ -118,8 +193,8 @@ jobs:
           echo "status_text=${status_text}" >> "$GITHUB_OUTPUT"
 
   report:
-    needs: test-install
-    if: ${{ !cancelled() }}
+    needs: [resolve, test-install]
+    if: ${{ !cancelled() && needs.resolve.outputs.has_chart_changes == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -130,19 +205,19 @@ jobs:
         uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4
         id: find-comment
         with:
-          issue-number: ${{ github.event.pull_request.number }}
+          issue-number: ${{ needs.resolve.outputs.number }}
           comment-author: 'github-actions[bot]'
           body-includes: 'Chart Installation Test'
 
       - name: Create or update comment
         uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
-          issue-number: ${{ github.event.pull_request.number }}
+          issue-number: ${{ needs.resolve.outputs.number }}
           comment-id: ${{ steps.find-comment.outputs.comment-id }}
           body: |
             ## Chart Installation Test ${{ needs.test-install.outputs.status_text || 'failed' }} ${{ needs.test-install.outputs.status == 'success' && '✅' || '❌' }}
 
-            The chart installation test for commit `${{ github.event.pull_request.head.sha }}` has ${{ needs.test-install.outputs.status_text || 'failed' }}.
+            The chart installation test for commit `${{ needs.resolve.outputs.head_sha }}` has ${{ needs.test-install.outputs.status_text || 'failed' }}.
 
             ${{ needs.test-install.outputs.has_changes == 'true' && format('Changed charts: `{0}`', needs.test-install.outputs.changed_charts) || '' }}
 
@@ -155,7 +230,7 @@ jobs:
       - name: Report status check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
           STATUS: ${{ needs.test-install.outputs.status || 'failure' }}
           STATUS_TEXT: ${{ needs.test-install.outputs.status_text || 'failed' }}
         with:
