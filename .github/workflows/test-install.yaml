@@ -106,7 +106,7 @@ jobs:
         with:
           # Full history needed for ct list-changed to compare against target branch
           fetch-depth: 0
-          ref: ${{ needs.resolve.outputs.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Set up Helm
