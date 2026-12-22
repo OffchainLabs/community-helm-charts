@@ -1,0 +1,14 @@
+name: Test Charts (Trigger)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Chart installation test runs in Test Charts (Privileged)."
