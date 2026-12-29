@@ -232,7 +232,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(arb_validator_msg_count_validated{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", namespace=~\".*val.*\"}[$__rate_interval])) by (pod, cluster)",
+          "expr": "sum(rate(arb_validator_msg_count_validated{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", job=~\"$validatorjob\"}[$__rate_interval])) by (pod, cluster)",
           "legendFormat": "{{ pod }} - {{ cluster }}",
           "refId": "B"
         }
