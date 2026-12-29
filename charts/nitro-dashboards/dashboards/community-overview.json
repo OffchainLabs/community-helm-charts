@@ -569,8 +569,9 @@
         "label": "Validator Jobs",
         "multi": true,
         "name": "validatorjob",
-        "query": "label_values(chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", pod=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}, job)",
+        "query": "query_result(count by (job) (chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", namespace=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"} or chain_head_block{namespace=~\"$namespacepattern\", cluster=~\"$cluster\", pod=~\".*val.*\", job!~\".*current.*|.*timeboost.*\"}))",
         "refresh": 2,
+        "regex": "/job=\"([^\"]+)\"/",
         "sort": 1,
         "type": "query"
       },
