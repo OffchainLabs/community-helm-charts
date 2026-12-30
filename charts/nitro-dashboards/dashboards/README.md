@@ -57,10 +57,10 @@ nitro with `--metrics`; the relay exports `arb_feed_*`).
 |---|---|
 | `cluster` | `label_values(arb_feed_clients_current{namespace=~"$namespacepattern"}, cluster)` |
 | `nitronodejob` | `label_values(chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster"}, job)` |
-| `relayjob` | `label_values(arb_feed_clients_connect{namespace=~"$namespacepattern", cluster=~"$cluster", pod=~".*relay.*|.*feed.*"}, job)` |
+| `relayjob` | `label_values(arb_feed_clients_connect{namespace=~"$namespacepattern", cluster=~"$cluster", pod=~".*relay.*\|.*feed.*"}, job)` |
 | `sequencerjob` | `label_values(chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster", pod=~".*seq.*", pod!~".*batch.*"}, job)` |
 | `tbjob` | `label_values(rpc_duration_timeboost_sendExpressLaneTransaction_success_count{namespace=~"$namespacepattern", cluster=~"$cluster"}, job)` |
-| `validatorjob` | `query_result(count by (job) (chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster", namespace=~".*val.*", job!~".*current.*|.*timeboost.*"} or chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster", pod=~".*val.*", job!~".*current.*|.*timeboost.*"}))` |
+| `validatorjob` | `query_result(count by (job) (chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster", namespace=~".*val.*", job!~".*current.*\|.*timeboost.*"} or chain_head_block{namespace=~"$namespacepattern", cluster=~"$cluster", pod=~".*val.*", job!~".*current.*\|.*timeboost.*"}))` |
 
 Pod panels and the restart/OOM overlays additionally need `kube-state-metrics`
 (`kube_pod_container_status_restarts_total`,
