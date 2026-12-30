@@ -577,7 +577,7 @@
       },
       "targets": [
         {
-          "expr": "sum by(image, cluster) (kube_pod_container_info{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\",pod=~\"${nitronodejob}[-0-9]*|${nitronodejob}-[a-z0-9]*-[a-z0-9]*\",image=~\".*/nitro-node:.*|.*/load-balancer:.*\"})",
+          "expr": "sum by(image, cluster) (kube_pod_container_info{cluster=~\"$cluster\",namespace=~\"$namespacepattern.*\",image=~\".*/nitro-node[^/:]*:.*|.*/load-balancer:.*\"} * on (cluster, namespace, pod) group_left () max by (cluster, namespace, pod) (chain_head_block{cluster=~\"$cluster\", namespace=~\"$namespacepattern.*\", job=~\"$nitronodejob\"} * 0 + 1))",
           "legendFormat": "{{image}} - {{cluster}}",
           "refId": "A"
         }
