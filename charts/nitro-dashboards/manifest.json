@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "sourceCommit": "f63042b35db558cf689ed609783a55998dff061e",
+  "version": "1.0.8",
+  "sourceCommit": "6d101538e671261891d49a7983ea03968c2a306d",
   "dashboards": [
     {
       "uid": "community-nitro_overview",
