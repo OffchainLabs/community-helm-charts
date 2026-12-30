@@ -1226,7 +1226,7 @@
       },
       "targets": [
         {
-          "expr": "sum by(image, cluster) (kube_pod_container_info{cluster=~\"$cluster\",namespace=~\"$namespacepattern\",pod=~\"$relayjob.*\",image=~\".*/nitro-node:.*\"})",
+          "expr": "sum by(image, cluster) (kube_pod_container_info{cluster=~\"$cluster\",namespace=~\"$namespacepattern\",pod=~\"$relayjob.*\",image=~\".*/nitro-node[^/:]*:.*\"})",
           "legendFormat": "{{image}} - {{cluster}}",
           "refId": "A"
         },
